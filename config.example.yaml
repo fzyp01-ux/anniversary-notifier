@@ -1,0 +1,179 @@
+# 纪念日推送助手配置文件
+# 请复制为 config.yaml 后再修改（不要将真实密码/Token提交到公开仓库）
+
+schedule:
+  timezone: "Asia/Shanghai"
+  # 每天定时推送时间（24小时制 HH:MM）——只管你自己配置的事件
+  push_time: "08:30"
+  # 内置提醒（节假日/节气/节日）与每日天气日报的推送时间，可与上面错开
+  builtin_push_time: "08:00"
+  # 容器或程序启动时是否立即检查一次今日提醒（已发送过的会通过 data/sent_history.json 自动去重）
+  run_on_startup: true
+  # 默认提前提醒天数列表（0 表示当天）
+  default_remind_days: [7, 3, 1, 0]
+  # 生日当天 00:00 连发 5 条倒计时提醒（与每天 push_time 的日常提醒互相独立）
+  birthday_midnight_burst: true
+
+# 和风天气（可选）：https://console.qweather.com 注册后获取
+weather:
+  enabled: false
+  # 控制台 → 设置 → 开发者信息 里的专属 API Host（老账号可用 devapi.qweather.com）
+  api_host: "your_qweather_api_host"
+  api_key: "your_qweather_api_key"
+  # 每行一个城市，支持精确到区/县（写全名更好认，如“深圳市南山区”）、LocationID 或 经度,纬度
+  locations:
+    - "深圳市南山区"
+  # 每天到点发一条天气日报（即使当天没有提醒；已发过当日不重发）
+  send_daily: true
+  # 有提醒的日子，天气附在提醒正文后面
+  append_to_reminders: true
+
+# 内置提醒：节假日 / 节气 / 重要日子，四类各自独立开关与提前天数（到点随每日检查推送）
+builtin_events:
+  holidays:            # 法定节假日：元旦、春节、清明、劳动、端午、中秋、国庆
+    enabled: false
+    remind_days: [1, 0]
+  solar_terms:         # 二十四节气（清明归入法定节假日一类）
+    enabled: false
+    remind_days: [0]
+  traditional:         # 传统节日：除夕、元宵、七夕、重阳、腊八、小年
+    enabled: false
+    remind_days: [1, 0]
+  modern:              # 现代节日：情人节、母亲节、父亲节、儿童节、教师节、圣诞、618、双11、感恩节等
+    enabled: false
+    remind_days: [3, 0]
+
+# 本机可视化管理页。默认只允许本机浏览器访问。
+web:
+  enabled: true
+  host: "127.0.0.1"
+  port: 8765
+
+notifiers:
+  # 1. WxPusher 微信推送: https://wxpusher.zjiecode.com/admin/
+  wxpusher:
+    enabled: false
+    app_token: "AT_xxxxxxxxxxxxxxxxxxxxxxxx"
+    # 支持填多个 UID（发给多人，如你和伴侣）
+    uids:
+      - "UID_xxxxxxxxxxxxxxxxxxxxxxxx"
+    # 可选：群发主题 ID
+    topic_ids: []
+    # 1=纯文本(推荐，兼容性最好), 2=HTML, 3=Markdown
+    content_type: 1
+    # 可选：如果 NAS 处于纯 IPv6 环境需要经双栈服务器中转，可改为中转地址
+    # api_url: "https://你的域名/my-secret-wxpusher/api/send/message"
+
+  # 2. 邮件推送（SMTP）
+  # QQ邮箱示例: smtp.qq.com / 端口 465 / use_ssl: true / password 填邮箱授权码
+  # 163邮箱示例: smtp.163.com / 端口 465 / use_ssl: true / password 填客户端授权码
+  email:
+    enabled: false
+    smtp_host: "smtp.qq.com"
+    smtp_port: 465
+    use_ssl: true
+    use_tls: false
+    username: "your_email@qq.com"
+    password: "your_smtp_auth_code"
+    sender: "your_email@qq.com"
+    sender_name: "纪念日提醒助手"
+    receivers:
+      - "receiver1@qq.com"
+
+  # 3. iOS Bark 推送（App Store 下载 Bark）
+  bark:
+    enabled: false
+    # 默认官方服务器；如果你自建了 Bark 服务端，可改为自己的地址
+    server_url: "https://api.day.app"
+    # 在 Bark App 首页复制你的设备 Key，支持配置多个 iPhone/iPad
+    device_keys:
+      - "your_bark_device_key"
+    group: "纪念日提醒"
+    sound: "minuet"
+  # 微信公众号测试号（个人自用免费，https://mp.weixin.qq.com/debug/cgi-bin/sandboxinfo）
+  # 管理页拿 appID/appSecret；新增测试模板（内容两行：{{title.DATA}} 和 {{content.DATA}}，
+  # 前面加一点固定文字更稳妥）拿模板 ID；扫码关注测试号拿 OpenID
+  wechat_test:
+    enabled: false
+    app_id: "your_test_app_id"
+    app_secret: "your_test_app_secret"
+    template_id: "your_test_template_id"
+    # 扫码关注测试号后，管理页会显示你的 OpenID，可配多个
+    openids:
+      - "your_openid"
+    # icon: "https://day.app/assets/images/avatar.jpg"
+
+  # 4. QQ 机器人推送（OneBot v11 WebSocket：兼容 NapCatQQ / Lagrange / LLOneBot 等）
+  qq_bot:
+    enabled: false
+    # forward = 正向 WS（本程序主动连 QQ 机器人，支持 --once/--test-push）
+    # reverse = 反向 WS（本程序启动 WS 服务端，等待 QQ 机器人连上来，适合 Docker 常驻模式）
+    mode: "forward"
+    # 正向 WS 地址（支持 ws:// 或 wss://，以及 IPv6 如 ws://[::1]:3001）
+    ws_url: "ws://127.0.0.1:3001"
+    # 反向 WS 监听地址与端口（仅 mode: reverse 时使用；支持 "::" 双栈监听）
+    listen_host: "0.0.0.0"
+    listen_port: 8088
+    # OneBot access_token（可选，未设置则留空）
+    # 接收私聊提醒的 QQ 号列表
+    user_ids:
+      - "123456789"
+    # 接收群聊提醒的 QQ 群号列表
+    group_ids: []
+
+  # 5. QQ 官方机器人推送（QQ 开放平台 https://q.qq.com ，机器人“接入方式”选 WebSocket）
+  # AppID / AppSecret 在开放平台“开发设置”里；“事件回调”里要添加 C2C_MESSAGE_CREATE、GROUP_AT_MESSAGE_CREATE 等事件
+  qq_official:
+    enabled: false
+    app_id: "your_app_id"
+    app_secret: "your_app_secret"
+    # 接收私聊提醒的用户 openid、接收群聊提醒的群 openid（每行一个）。
+    # openid 不是 QQ 号：推荐在管理页“推送设置 → QQ 官方机器人”里生成绑定码，再用 QQ 发给机器人，会自动填到这里
+    user_openids: []
+    group_openids: []
+    # 被拉进群、或收到不带绑定码的私聊时回复一句使用说明
+    auto_reply: true
+
+events:
+  # 示例 1：公历恋爱/结婚纪念日（带周年计算 + 百日里程碑）
+  - id: "wedding_anniversary"
+    name: "结婚纪念日"
+    type: "anniversary"     # anniversary(纪念日) | birthday(生日) | countdown(一次性倒计时)
+    calendar: "solar"       # solar(公历) | lunar(农历)
+    date: "2022-05-20"      # 支持 YYYY-MM-DD 或 MM-DD
+    remind_days: [14, 7, 3, 1, 0]
+    milestone_days: [100, 365, 520, 1000, 1314, 2000]
+    note: "示例备注：提前订餐厅"
+    enabled: true
+
+  # 示例 2：农历生日（自动处理大小月与跨年农历日期）
+  - id: "mom_birthday"
+    name: "妈妈生日"
+    type: "birthday"
+    calendar: "lunar"
+    date: "1985-03-12"      # 这里填农历年月日（如农历十一月初八）
+    is_leap_month: false    # 如果是闰月出生，改为 true
+    remind_days: [7, 3, 1, 0]
+    note: "示例备注：打个电话问候"
+    enabled: true
+
+  # 示例 3：仅通过 Bark 和 WxPusher 发送的公历生日
+  - id: "partner_birthday"
+    name: "对象生日"
+    type: "birthday"
+    calendar: "solar"
+    date: "1996-10-15"
+    remind_days: [7, 3, 1, 0]
+    channels: ["wxpusher", "bark"]
+    note: "示例备注：准备一份小礼物"
+    enabled: true
+
+  # 示例 4：一次性倒计时
+  - id: "travel_trip"
+    name: "云南旅行出发"
+    type: "countdown"
+    calendar: "solar"
+    date: "2027-05-01"
+    remind_days: [7, 1, 0]
+    note: "检查证件、相机和充电宝"
+    enabled: false

@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>纪念日提醒助手</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="static/vendor/element-plus.index.css?v=2.14.9">
+  <style>
+    body { margin: 0; background: #f2f3f5; color: #303133; }
+    [v-cloak] { display: none; }
+    .topbar { background: #fff; border-bottom: 1px solid #e4e7ed; }
+    .topbar-inner { max-width: 1120px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; justify-content: space-between; }
+    .topbar h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    .page { max-width: 1120px; margin: 0 auto; padding: 20px 24px 56px; }
+    .panel { background: #fff; border-radius: 4px; padding: 4px 20px 20px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .muted { color: #909399; font-size: 12px; }
+    .tip { margin-left: 12px; color: #909399; font-size: 12px; }
+    .weather-result { margin: 0; padding: 10px 12px; background: #f5f7fa; border-radius: 6px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; font-family: inherit; }
+    .tip.block { display: block; margin: 4px 0 0; line-height: 1.5; }
+    .tip.block.full { flex-basis: 100%; }
+    .conn { margin-right: 12px; font-size: 13px; word-break: break-all; }
+    .binding-code { margin-right: 12px; font-family: Consolas, "Courier New", monospace; font-size: 20px; font-weight: 600; letter-spacing: 2px; user-select: all; }
+    .conn-online, .conn-listening { color: #67c23a; }
+    .conn-error { color: #f56c6c; }
+    .conn-connecting, .conn-identifying { color: #e6a23c; }
+    .w-sm { width: 160px; }
+    .w-md { width: 320px; max-width: 100%; }
+    .w-sm { max-width: 100%; }
+    .pair { display: flex; gap: 24px; }
+    .pair > .el-form-item { flex: 1; margin-right: 0; }
+    .el-form-item.is-error .tip.block { display: none; }
+    .panel-title { display: inline-flex; align-items: center; gap: 8px; }
+    .row-error { color: #f56c6c; font-size: 12px; }
+    .form-actions { margin-top: 20px; }
+    .result { margin-top: 20px; padding: 12px 20px; background: #fff; border-radius: 4px; }
+    .result h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+    .result-row { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid #ebeef5; }
+    .result-row:last-child { border-bottom: 0; }
+    .result-row .name { flex: none; width: 150px; }
+    .result-row .error { color: #f56c6c; word-break: break-all; }
+    /* phones: the events table becomes cards, forms stack, bars collapse */
+    .event-cards { display: none; }
+    .event-card { background: #fff; border: 1px solid #ebeef5; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+    .event-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .event-card-name { font-size: 16px; font-weight: 600; }
+    .event-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; color: #606266; }
+    .event-card-count { font-size: 15px; margin: 6px 0; }
+    .event-card-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 8px; }
+    .event-card-remind { font-size: 13px; color: #606266; }
+    .event-card-actions { display: flex; gap: 8px; flex: none; }
+    .event-card-actions .el-button + .el-button { margin-left: 0; }
+    .empty-hint { padding: 32px 12px; text-align: center; }
+    .contact-cards { display: none; }
+    .contact-card { border: 1px solid #ebeef5; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+    .contact-card .event-card-head { justify-content: flex-start; gap: 10px; }
+    .contact-card .el-button + .el-tag { margin-left: 0; }
+    .contact-name { font-size: 14px; margin-top: 6px; }
+    .contact-openid { font-size: 12px; color: #606266; word-break: break-all; margin-top: 4px; line-height: 1.5; }
+
+    @media (max-width: 720px) {
+      .page { padding: 12px 10px 40px; }
+      .panel { padding: 4px 12px 16px; border-radius: 8px; }
+      .topbar-inner { padding: 0 14px; height: auto; min-height: 48px; flex-wrap: wrap; gap: 2px 12px; padding-top: 8px; padding-bottom: 8px; }
+      .topbar-inner .muted { font-size: 12px; }
+      .toolbar { gap: 8px; }
+      .toolbar .el-button + .el-button { margin-left: 0; }
+      .pair { flex-direction: column; gap: 0; }
+      .w-md { width: 100%; }
+      .w-sm { width: 100%; }
+      .tip { margin-left: 0; display: block; margin-top: 4px; line-height: 1.5; }
+      .conn { display: block; margin: 0 0 4px; }
+      .binding-code { display: inline-block; margin: 0 0 4px; }
+      .events-table { display: none; }
+      .event-cards { display: block; }
+      /* labels above their fields: far more room for inputs on a 360px-wide screen */
+      .settings-form .el-form-item, .event-dialog .el-form-item { display: block; }
+      .settings-form .el-form-item__label, .event-dialog .el-form-item__label { justify-content: flex-start; width: 100% !important; text-align: left; line-height: 1.5; padding-bottom: 2px; }
+      .settings-form .el-form-item__content, .event-dialog .el-form-item__content { margin-left: 0 !important; }
+      /* a switch with a hint: the hint drops to its own line under the switch */
+      .settings-form .el-form-item__content { flex-wrap: wrap; }
+      .settings-form .el-form-item__content > .el-switch { margin-bottom: 6px; }
+      .settings-form .el-form-item__content > .el-switch + .tip { flex-basis: 100%; margin-top: 0; }
+      .contacts-table { display: none; }
+      .contact-cards { display: block; }
+      .event-dialog .el-form-item__content .el-select, .event-dialog .el-form-item__content .el-input { width: 100%; }
+      .result-row { flex-wrap: wrap; gap: 4px 12px; }
+      .result-row .name { width: auto; }
+      .form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .form-actions .el-button + .el-button { margin-left: 0; }
+      .panel-title { flex-wrap: wrap; }
+      .el-collapse-item__header { height: auto; min-height: 48px; line-height: 1.4; padding-top: 8px; padding-bottom: 8px; }
+      .weather-result { font-size: 12px; }
+    }
+    @media (min-width: 721px) {
+      .event-cards { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div id="app" v-cloak>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <h1>纪念日提醒助手</h1>
+      <span class="muted">我的提醒 {{ settings.schedule.push_time || '08:30' }} · 内置与天气 {{ settings.schedule.builtin_push_time || '08:00' }}</span>
+    </div>
+  </div>
+
+  <div class="page">
+    <el-tabs v-model="tab" class="panel">
+      <el-tab-pane label="事件" name="events">
+        <div class="toolbar">
+          <el-button type="primary" @click="openCreate">新增事件</el-button>
+          <el-button @click="loadEvents">刷新</el-button>
+        </div>
+        <el-table class="events-table" :data="events" v-loading="eventsLoading" element-loading-text="加载中" empty-text="还没有事件，点击“新增事件”添加">
+          <el-table-column label="名称" min-width="190">
+            <template #default="{ row }">
+              <div>{{ row.name }}</div>
+              <div v-if="row.note" class="muted">{{ row.note }}</div>
+              <div v-if="row.error" class="row-error">配置有误：{{ row.error }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="类型" width="90">
+            <template #default="{ row }">{{ typeLabels[row.type] || row.type }}</template>
+          </el-table-column>
+          <el-table-column label="日期" width="140">
+            <template #default="{ row }">
+              <div>{{ row.date }}</div>
+              <div class="muted">{{ calendarLabel(row) }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="倒计时" width="180">
+            <template #default="{ row }">
+              <template v-if="row.days_until !== undefined">
+                <div>{{ countdownText(row) }}</div>
+                <div v-if="progressText(row)" class="muted">{{ progressText(row) }}</div>
+                <div v-if="nextText(row)" class="muted">{{ nextText(row) }}</div>
+              </template>
+              <span v-else class="muted">—</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="提前提醒" min-width="190">
+            <template #default="{ row }">
+              <div>{{ remindText(row) }}</div>
+              <div v-if="row.milestone_days && row.milestone_days.length" class="muted">里程碑 {{ row.milestone_days.join('、') }} 天</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="启用" width="80" align="center">
+            <template #default="{ row }">
+              <el-switch v-model="row.enabled" @change="toggleEnabled(row)"></el-switch>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="130">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-popconfirm title="确定删除这个事件吗？" confirm-button-text="删除" cancel-button-text="取消" confirm-button-type="danger" width="220" @confirm="removeEvent(row)">
+                <template #reference>
+                  <el-button link type="danger">删除</el-button>
+                </template>
+              </el-popconfirm>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div v-loading="eventsLoading" class="event-cards" element-loading-text="加载中">
+          <div v-if="!events.length && !eventsLoading" class="muted empty-hint">还没有事件，点击“新增事件”添加</div>
+          <div v-for="row in events" :key="row.id" class="event-card">
+            <div class="event-card-head">
+              <div class="event-card-name">{{ row.name }}</div>
+              <el-switch v-model="row.enabled" @change="toggleEnabled(row)"></el-switch>
+            </div>
+            <div v-if="row.note" class="muted">{{ row.note }}</div>
+            <div v-if="row.error" class="row-error">配置有误：{{ row.error }}</div>
+            <div class="event-card-meta">
+              <el-tag size="small" effect="plain">{{ typeLabels[row.type] || row.type }}</el-tag>
+              <span>{{ row.date }} · {{ calendarLabel(row) }}</span>
+            </div>
+            <div v-if="row.days_until !== undefined" class="event-card-count">
+              <div>{{ countdownText(row) }}</div>
+              <div v-if="progressText(row)" class="muted">{{ progressText(row) }}</div>
+              <div v-if="nextText(row)" class="muted">{{ nextText(row) }}</div>
+            </div>
+            <div class="event-card-foot">
+              <div class="event-card-remind">
+                <div>{{ remindText(row) }}</div>
+                <div v-if="row.milestone_days && row.milestone_days.length" class="muted">里程碑 {{ row.milestone_days.join('、') }} 天</div>
+              </div>
+              <div class="event-card-actions">
+                <el-button size="small" @click="openEdit(row)">编辑</el-button>
+                <el-popconfirm title="确定删除这个事件吗？" confirm-button-text="删除" cancel-button-text="取消" confirm-button-type="danger" width="220" @confirm="removeEvent(row)">
+                  <template #reference>
+                    <el-button size="small" type="danger" plain>删除</el-button>
+                  </template>
+                </el-popconfirm>
+              </div>
+            </div>
+          </div>
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="推送设置" name="settings">
+        <el-form :model="settings" label-width="140px" label-position="right" class="settings-form" v-loading="settingsLoading" @submit.prevent>
+          <el-collapse v-model="openPanels">
+            <el-collapse-item name="schedule" title="定时">
+              <el-form-item label="我的提醒时间">
+                <el-input v-model="settings.schedule.push_time" placeholder="08:30" class="w-sm"></el-input>
+                <span class="tip">24 小时制 HH:MM；只推送你自己配置的事件（含生日 0 点连发按当天 00:00）</span>
+              </el-form-item>
+              <el-form-item label="内置提醒与天气">
+                <el-input v-model="settings.schedule.builtin_push_time" placeholder="08:00" class="w-sm"></el-input>
+                <span class="tip">节假日/节气/节日提醒和每日天气日报在这个时间推送，与上面错开</span>
+              </el-form-item>
+              <el-form-item label="时区">
+                <el-input v-model="settings.schedule.timezone" placeholder="Asia/Shanghai" class="w-md"></el-input>
+              </el-form-item>
+              <el-form-item label="启动时立即检查">
+                <el-switch v-model="settings.schedule.run_on_startup"></el-switch>
+                <span class="tip">已发送过的提醒不会重复发送</span>
+              </el-form-item>
+              <el-form-item label="默认提前提醒天数">
+                <el-input v-model="settings.schedule.default_remind_days" placeholder="7, 3, 1, 0" class="w-md"></el-input>
+                <span class="tip">事件没填提醒天数时使用</span>
+              </el-form-item>
+              <el-form-item label="生日 0 点连发">
+                <el-switch v-model="settings.schedule.birthday_midnight_burst"></el-switch>
+                <span class="tip">生日当天 00:00 连发 5 条倒计时提醒；每天 {{ settings.schedule.push_time }} 的日常提醒不受影响</span>
+              </el-form-item>
+            </el-collapse-item>
+
+            <el-collapse-item name="wxpusher">
+              <template #title>
+                <span class="panel-title">微信推送（WxPusher）<el-tag v-if="settings.notifiers.wxpusher.enabled" type="success" size="small" effect="plain">已启用</el-tag></span>
+              </template>
+              <el-form-item label="启用">
+                <el-switch v-model="settings.notifiers.wxpusher.enabled"></el-switch>
+              </el-form-item>
+              <el-form-item label="appToken">
+                <el-input v-model="settings.notifiers.wxpusher.app_token" show-password placeholder="AT_xxx"></el-input>
+              </el-form-item>
+              <el-form-item label="UID">
+                <el-input v-model="settings.notifiers.wxpusher.uids" type="textarea" :rows="2" placeholder="每行一个"></el-input>
+              </el-form-item>
+              <el-form-item label="主题 ID">
+                <el-input v-model="settings.notifiers.wxpusher.topic_ids" type="textarea" :rows="2" placeholder="可选，每行一个"></el-input>
+              </el-form-item>
+              <el-form-item label="内容格式">
+                <el-select v-model="settings.notifiers.wxpusher.content_type" class="w-md">
+                  <el-option label="纯文本" :value="1"></el-option>
+                  <el-option label="HTML" :value="2"></el-option>
+                  <el-option label="Markdown" :value="3"></el-option>
+                </el-select>
+              </el-form-item>
+              <el-form-item label="中转地址">
+                <el-input v-model="settings.notifiers.wxpusher.api_url" placeholder="可选，默认为 WxPusher 官方接口"></el-input>
+              </el-form-item>
+            </el-collapse-item>
+
+            <el-collapse-item name="wechat_test">
+              <template #title>
+                <span class="panel-title">微信测试号（公众号模板消息）<el-tag v-if="settings.notifiers.wechat_test.enabled" type="success" size="small" effect="plain">已启用</el-tag></span>
+              </template>
+              <el-form-item label="启用">
+                <el-switch v-model="settings.notifiers.wechat_test.enabled"></el-switch>
+                <span class="tip">申请入口：微信公众平台接口测试帐号（个人自用免费）</span>
+              </el-form-item>
+              <div class="pair">
+                <el-form-item label="appID">
+                  <el-input v-model="settings.notifiers.wechat_test.app_id" placeholder="测试号管理页顶部"></el-input>
+                </el-form-item>
+                <el-form-item label="appSecret">
+                  <el-input v-model="settings.notifiers.wechat_test.app_secret" show-password></el-input>
+                </el-form-item>
+              </div>
+              <el-form-item label="模板 ID">
+                <el-input v-model="settings.notifiers.wechat_test.template_id" placeholder="测试号管理页 → 模板消息接口"></el-input>
+                <span class="tip">新增测试模板，内容写两行，前面加一点固定文字（纯占位符可能不显示）：<span v-pre>{{title.DATA}}</span> 和 <span v-pre>{{content.DATA}}</span></span>
+              </el-form-item>
+              <el-form-item label="OpenID">
+                <el-input v-model="settings.notifiers.wechat_test.openids" type="textarea" :rows="2" placeholder="扫码关注测试号后管理页会显示，每行一个"></el-input>
+                <span class="tip">测试号二维码扫一扫关注，OpenID 在二维码下方 / 用户列表里</span>
+              </el-form-item>
+            </el-collapse-item>
+
+            <el-collapse-item name="email">
+              <template #title>
+                <span class="panel-title">邮件（SMTP）<el-tag v-if="settings.notifiers.email.enabled" type="success" size="small" effect="plain">已启用</el-tag></span>
+              </template>
+              <el-form-item label="启用">
+                <el-switch v-model="settings.notifiers.email.enabled"></el-switch>
+              </el-form-item>
+              <div class="pair">
+                <el-form-item label="SMTP 服务器">
+                  <el-input v-model="settings.notifiers.email.smtp_host" placeholder="smtp.qq.com"></el-input>
+                </el-form-item>
+                <el-form-item label="端口">
+                  <el-input v-model="settings.notifiers.email.smtp_port" placeholder="465"></el-input>
+                </el-form-item>
+              </div>
+              <el-form-item label="加密方式">
+                <el-radio-group v-model="settings.notifiers.email.security">
+                  <el-radio value="ssl">SSL</el-radio>
+                  <el-radio value="tls">STARTTLS</el-radio>
+                  <el-radio value="none">不加密</el-radio>
+                </el-radio-group>
+              </el-form-item>
+              <div class="pair">
+                <el-form-item label="用户名">
+                  <el-input v-model="settings.notifiers.email.username" placeholder="你的邮箱账号"></el-input>
+                </el-form-item>
+                <el-form-item label="密码 / 授权码">
+                  <el-input v-model="settings.notifiers.email.password" show-password></el-input>
+                </el-form-item>
+              </div>
+              <div class="pair">
+                <el-form-item label="发件人地址">
+                  <el-input v-model="settings.notifiers.email.sender" placeholder="留空则同用户名"></el-input>
+                </el-form-item>
+                <el-form-item label="发件人名称">
+                  <el-input v-model="settings.notifiers.email.sender_name" placeholder="纪念日提醒助手"></el-input>
+                </el-form-item>
+              </div>
+              <el-form-item label="收件人">
+                <el-input v-model="settings.notifiers.email.receivers" type="textarea" :rows="2" placeholder="每行一个邮箱"></el-input>
+              </el-form-item>
+            </el-collapse-item>
+
+            <el-collapse-item name="bark">
+              <template #title>
+                <span class="panel-title">Bark（iOS）<el-tag v-if="settings.notifiers.bark.enabled" type="success" size="small" effect="plain">已启用</el-tag></span>
+              </template>
+              <el-form-item label="启用">
+                <el-switch v-model="settings.notifiers.bark.enabled"></el-switch>
+              </el-form-item>
+              <el-form-item label="服务器地址">
+                <el-input v-model="settings.notifiers.bark.server_url" placeholder="https://api.day.app"></el-input>
+                <span class="tip">自建 Bark 服务器填自己的地址</span>
+              </el-form-item>
+              <el-form-item label="设备 Key">
+                <el-input v-model="settings.notifiers.bark.device_keys" type="textarea" :rows="2" placeholder="每行一个"></el-input>
+              </el-form-item>
+              <div class="pair">
+                <el-form-item label="分组">
+                  <el-input v-model="settings.notifiers.bark.group" placeholder="纪念日提醒"></el-input>
+                </el-form-item>
+                <el-form-item label="铃声">
+                  <el-input v-model="settings.notifiers.bark.sound" placeholder="minuet"></el-input>
+                </el-form-item>
+              </div>
+            </el-collapse-item>
+
+            <el-collapse-item name="qq_bot">
+              <template #title>
+                <span class="panel-title">QQ 机器人（OneBot v11）<el-tag v-if="settings.notifiers.qq_bot.enabled" type="success" size="small" effect="plain">已启用</el-tag></span>
+              </template>
+              <el-form-item label="启用">
+                <el-switch v-model="settings.notifiers.qq_bot.enabled"></el-switch>
+              </el-form-item>
+              <el-form-item label="连接方式">
+                <el-radio-group v-model="settings.notifiers.qq_bot.mode">
+                  <el-radio value="forward">正向 WebSocket（主动连接机器人）</el-radio>
+                  <el-radio value="reverse">反向 WebSocket（等机器人连进来）</el-radio>
+                </el-radio-group>
+              </el-form-item>
+              <el-form-item v-if="settings.notifiers.qq_bot.mode === 'forward'" label="WebSocket 地址">
+                <el-input v-model="settings.notifiers.qq_bot.ws_url" placeholder="ws://127.0.0.1:3001"></el-input>
+              </el-form-item>
+              <div v-else class="pair">
+                <el-form-item label="监听地址">
+                  <el-input v-model="settings.notifiers.qq_bot.listen_host" placeholder="0.0.0.0"></el-input>
+                </el-form-item>
+                <el-form-item label="监听端口">
+                  <el-input v-model="settings.notifiers.qq_bot.listen_port" placeholder="8088"></el-input>
+                </el-form-item>
+              </div>
+              <el-form-item label="access_token">
+                <el-input v-model="settings.notifiers.qq_bot.access_token" show-password placeholder="可选"></el-input>
+              </el-form-item>
+              <div class="pair">
+                <el-form-item label="QQ 号">
+                  <el-input v-model="settings.notifiers.qq_bot.user_ids" type="textarea" :rows="2" placeholder="每行一个，私聊发送"></el-input>
+                </el-form-item>
+                <el-form-item label="QQ 群号">
+                  <el-input v-model="settings.notifiers.qq_bot.group_ids" type="textarea" :rows="2" placeholder="每行一个，群内发送"></el-input>
+                </el-form-item>
+              </div>
+            </el-collapse-item>
+
+            <el-collapse-item name="qq_official">
+              <template #title>
+                <span class="panel-title">QQ 官方机器人（QQ 开放平台）<el-tag v-if="settings.notifiers.qq_official.enabled" type="success" size="small" effect="plain">已启用</el-tag></span>
+              </template>
+              <el-form-item label="启用">
+                <el-switch v-model="settings.notifiers.qq_official.enabled"></el-switch>
+              </el-form-item>
+              <div class="pair">
+                <el-form-item label="AppID">
+                  <el-input v-model="settings.notifiers.qq_official.app_id" placeholder="开放平台 → 开发设置"></el-input>
+                </el-form-item>
+                <el-form-item label="AppSecret">
+                  <el-input v-model="settings.notifiers.qq_official.app_secret" show-password></el-input>
+                </el-form-item>
+              </div>
+              <el-form-item label="连接状态">
+                <span :class="['conn', 'conn-' + (qqOfficial.status.state || 'stopped')]">{{ qqStatusText }}</span>
+                <el-button link type="primary" :loading="qqOfficial.loading" @click="loadQqOfficial(false)">刷新</el-button>
+              </el-form-item>
+              <el-form-item label="绑定码">
+                <template v-if="qqOfficial.binding_code">
+                  <span class="binding-code" title="点“复制”后粘贴到 QQ">{{ bindingCodeText }}</span>
+                  <span class="muted">{{ qqOfficial.binding_code.expires_at }} 前有效</span>
+                  <el-button link type="primary" @click="copyBindingCode">复制</el-button>
+                  <el-button link type="primary" :loading="qqOfficial.generating" @click="generateBindingCode(true)">换一个</el-button>
+                </template>
+                <el-button v-else link type="primary" :loading="qqOfficial.generating" @click="generateBindingCode(false)">生成绑定码</el-button>
+                <div class="tip block full">用 QQ 把绑定码发给机器人：私聊发给它，就绑定你的 QQ；在群里 @它 发送，就绑定那个群。绑定成功后机器人会回一句确认，接收人会自动填好。每个绑定码 10 分钟内有效，只能用一次。</div>
+              </el-form-item>
+              <el-form-item label="单聊接收人">
+                <el-input v-model="settings.notifiers.qq_official.user_openids" type="textarea" :rows="2" placeholder="用绑定码绑定后自动填入，也可以手动填写用户 openid，每行一个"></el-input>
+              </el-form-item>
+              <el-form-item label="群聊接收群">
+                <el-input v-model="settings.notifiers.qq_official.group_openids" type="textarea" :rows="2" placeholder="用绑定码绑定后自动填入，也可以手动填写群 openid，每行一个"></el-input>
+              </el-form-item>
+              <el-form-item label="提示回复">
+                <el-switch v-model="settings.notifiers.qq_official.auto_reply"></el-switch>
+                <span class="tip">被拉进群、或收到不带绑定码的私聊时回一句使用说明</span>
+              </el-form-item>
+              <el-form-item label="已发现的联系人">
+                <el-table class="contacts-table" :data="qqOfficial.contacts" size="small" empty-text="还没有收到任何消息或加群事件">
+                  <el-table-column label="类型" width="70">
+                    <template #default="{ row }">{{ row.kind === 'group' ? '群聊' : '单聊' }}</template>
+                  </el-table-column>
+                  <el-table-column label="名称" min-width="120">
+                    <template #default="{ row }">{{ row.name || '—' }}</template>
+                  </el-table-column>
+                  <el-table-column label="openid" prop="openid" min-width="260" show-overflow-tooltip></el-table-column>
+                  <el-table-column label="最近联系" width="170">
+                    <template #default="{ row }">{{ row.last_seen }}</template>
+                  </el-table-column>
+                  <el-table-column label="操作" width="150">
+                    <template #default="{ row }">
+                      <el-button v-if="!isReceiver(row)" link type="primary" @click="useContact(row)">手动设为接收人</el-button>
+                      <el-tag v-else type="info" size="small" effect="plain">已是接收人</el-tag>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div class="contact-cards">
+                  <div v-if="!qqOfficial.contacts.length" class="muted">还没有收到任何消息或加群事件</div>
+                  <div v-for="row in qqOfficial.contacts" :key="row.kind + row.openid" class="contact-card">
+                    <div class="event-card-head">
+                      <el-tag size="small" effect="plain">{{ row.kind === 'group' ? '群聊' : '单聊' }}</el-tag>
+                      <el-button v-if="!isReceiver(row)" link type="primary" size="small" @click="useContact(row)">手动设为接收人</el-button>
+                      <el-tag v-else type="info" size="small" effect="plain">已是接收人</el-tag>
+                    </div>
+                    <div v-if="row.name" class="contact-name">{{ row.name }}</div>
+                    <div class="contact-openid">{{ row.openid }}</div>
+                    <div class="muted">最近联系 {{ row.last_seen }}</div>
+                  </div>
+                </div>
+                <div class="tip block full">这里是机器人收到过消息的账号和群。正常情况下发绑定码就够了，不需要在这里操作。</div>
+              </el-form-item>
+            </el-collapse-item>
+
+            <el-collapse-item name="weather">
+              <template #title>
+                <span class="panel-title">天气（和风天气）<el-tag v-if="settings.weather.enabled" type="success" size="small" effect="plain">已启用</el-tag></span>
+              </template>
+              <el-form-item label="启用">
+                <el-switch v-model="settings.weather.enabled"></el-switch>
+                <span class="tip">免费额度每天几百次调用，自用绰绰有余</span>
+              </el-form-item>
+              <div class="pair">
+                <el-form-item label="API Host">
+                  <el-input v-model="settings.weather.api_host" placeholder="控制台 → 设置 → 开发者信息，如 abc123.re.qweatherapi.com"></el-input>
+                </el-form-item>
+                <el-form-item label="API Key">
+                  <el-input v-model="settings.weather.api_key" show-password></el-input>
+                </el-form-item>
+              </div>
+              <el-form-item label="城市">
+                <el-input v-model="settings.weather.locations" type="textarea" :rows="2" placeholder="每行一个：深圳市南山区 / 佛山顺德 / LocationID / 经度,纬度"></el-input>
+                <span class="tip">支持精确到区/县（写全名更好认，如“北京市海淀区”）；结果里会显示解析到的地点，不对就换写法或直接填 LocationID</span>
+              </el-form-item>
+              <el-form-item label="每日天气日报">
+                <el-switch v-model="settings.weather.send_daily"></el-switch>
+                <span class="tip">每天到点发一条天气（即使当天没有提醒）；已发过不会重复</span>
+              </el-form-item>
+              <el-form-item label="提醒附带天气">
+                <el-switch v-model="settings.weather.append_to_reminders"></el-switch>
+                <span class="tip">有提醒的日子，天气附在提醒正文后面</span>
+              </el-form-item>
+              <el-form-item label="测试">
+                <el-button :loading="weatherTesting" @click="testWeather">获取一次天气</el-button>
+                <span class="tip">保存后测试；QQ 里发“天气”也能随问随答</span>
+              </el-form-item>
+              <el-form-item v-if="weatherResult">
+                <pre class="weather-result">{{ weatherResult }}</pre>
+              </el-form-item>
+            </el-collapse-item>
+
+            <el-collapse-item name="builtin_events">
+              <template #title>
+                <span class="panel-title">内置提醒（节假日 / 节气 / 节日）<el-tag v-if="builtinEnabledCount" type="success" size="small" effect="plain">{{ builtinEnabledCount }} 类开启</el-tag></span>
+              </template>
+              <el-form-item v-for="(label, key) in builtinLabels" :key="key" :label="label">
+                <el-switch v-model="settings.builtin_events[key].enabled"></el-switch>
+                <el-input v-model="settings.builtin_events[key].remind_days_text" class="w-sm" placeholder="提前几天"></el-input>
+                <span class="tip">{{ builtinExamples[key] }}</span>
+              </el-form-item>
+              <el-form-item>
+                <span class="tip">每类单独开关和提醒天数；到点随每日检查一起推送。内置提醒不进事件列表和 QQ 查询，只出现在提醒里。</span>
+              </el-form-item>
+            </el-collapse-item>
+          </el-collapse>
+
+          <div class="form-actions">
+            <el-button type="primary" :loading="saving" @click="saveSettings(false)">保存设置</el-button>
+            <el-button :loading="saving || testing" @click="saveSettings(true)">保存并发送测试消息</el-button>
+          </div>
+        </el-form>
+
+        <div v-if="testResult" class="result">
+          <h2>测试结果</h2>
+          <div v-for="item in testResult" :key="item.channel" class="result-row">
+            <span class="name">{{ channelLabels[item.channel] || item.channel }}</span>
+            <el-tag :type="item.ok ? 'success' : 'danger'" size="small">{{ item.ok ? '发送成功' : '发送失败' }}</el-tag>
+            <span v-if="!item.ok" class="error">{{ item.error }}</span>
+          </div>
+        </div>
+      </el-tab-pane>
+    </el-tabs>
+  </div>
+
+  <el-dialog v-model="dialog.visible" :title="dialog.editing ? '编辑事件' : '新增事件'" width="600px" class="event-dialog" :close-on-click-modal="false" :fullscreen="isNarrow">
+    <el-form ref="eventFormRef" :model="form" :rules="rules" label-width="120px" @submit.prevent>
+      <el-form-item label="事件 ID" prop="event_id">
+        <el-input v-model="form.event_id" placeholder="如 wedding_anniversary"></el-input>
+      </el-form-item>
+      <el-form-item label="名称" prop="name">
+        <el-input v-model="form.name" placeholder="如 结婚纪念日"></el-input>
+      </el-form-item>
+      <el-form-item label="类型" prop="type">
+        <el-select v-model="form.type" class="w-md">
+          <el-option label="纪念日（每年）" value="anniversary"></el-option>
+          <el-option label="生日（每年）" value="birthday"></el-option>
+          <el-option label="倒计时（一次性）" value="countdown"></el-option>
+        </el-select>
+      </el-form-item>
+      <el-form-item label="历法" prop="calendar">
+        <el-radio-group v-model="form.calendar">
+          <el-radio value="solar">公历</el-radio>
+          <el-radio value="lunar">农历</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item v-if="form.calendar === 'lunar'" label="闰月">
+        <el-checkbox v-model="form.is_leap_month">按农历闰月计算</el-checkbox>
+      </el-form-item>
+      <el-form-item label="日期" prop="date">
+        <el-input v-model="form.date" :placeholder="form.type === 'countdown' ? '2027-05-01' : '2022-05-20 或 05-20'"></el-input>
+        <div class="tip block">{{ form.calendar === 'lunar' ? '填农历年月日，如 1985-03-12 表示农历十一月初八' : '倒计时必须写完整年份；纪念日、生日可以只写月日' }}</div>
+      </el-form-item>
+      <el-form-item label="提前提醒天数" prop="remind_days">
+        <el-input v-model="form.remind_days" placeholder="7, 3, 1, 0"></el-input>
+        <div class="tip block">用逗号分隔，0 表示当天；留空则使用推送设置里的默认值</div>
+      </el-form-item>
+      <el-form-item v-if="form.type !== 'countdown'" label="里程碑天数" prop="milestone_days">
+        <el-input v-model="form.milestone_days" placeholder="如 100, 520, 1000"></el-input>
+        <div class="tip block">从起始日期算起，满 N 天时提醒</div>
+      </el-form-item>
+      <el-form-item label="备注">
+        <el-input v-model="form.note" type="textarea" :rows="2" placeholder="可选"></el-input>
+      </el-form-item>
+      <el-form-item label="启用">
+        <el-switch v-model="form.enabled"></el-switch>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="dialog.visible = false">取消</el-button>
+      <el-button type="primary" :loading="dialog.saving" @click="submitEvent">保存</el-button>
+    </template>
+  </el-dialog>
+</div>
+
+<script src="static/vendor/vue.global.prod.js?v=3.5.46"></script>
+<script src="static/vendor/element-plus.index.full.min.js?v=2.14.9"></script>
+<script src="static/vendor/element-plus.zh-cn.min.js?v=2.14.9"></script>
+<script src="static/app.js"></script>
+</body>
+</html>

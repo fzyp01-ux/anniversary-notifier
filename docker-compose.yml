@@ -1,0 +1,20 @@
+services:
+  anniversary-notifier:
+    build: .
+    container_name: anniversary-notifier
+    restart: unless-stopped
+    # 管理页：容器内需监听 0.0.0.0（config.yaml 的 web.host: 0.0.0.0），
+    # 局域网用 http://NAS的IP:8765 打开；只想本机访问可改成 "127.0.0.1:8765:8765"
+    ports:
+      - "8765:8765"
+    # 若使用 QQ 机器人反向 WebSocket（mode: reverse），请取消下面注释
+    # - "8088:8088"
+    environment:
+      - TZ=Asia/Shanghai
+      - CONFIG_PATH=/app/config/config.yaml
+      - DATA_DIR=/app/data
+    volumes:
+      # 挂载整个目录而不是单个 config.yaml：管理页保存时会用临时文件原子替换配置，
+      # 单文件挂载（尤其是只读 :ro）会导致保存失败
+      - .:/app/config
+      - ./data:/app/data
